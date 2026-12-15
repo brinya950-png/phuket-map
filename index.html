@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Пхукет: посты и камеры</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+html,body{height:100%;margin:0;font-family:-apple-system,Segoe UI,Roboto,sans-serif}
+#m{position:absolute;left:0;top:0;right:0;bottom:34%}
+#p{position:absolute;left:0;right:0;bottom:0;height:34%;overflow:auto;background:#fff;border-top:1px solid #ddd}
+#h{font-size:14px;padding:9px 12px;background:#222;color:#fff;position:sticky;top:0;z-index:5}
+.it{padding:9px 12px;border-bottom:1px solid #eee;font-size:14px;cursor:pointer;display:flex;gap:10px;align-items:center}
+.it b,.pin{flex:none;border-radius:50%;background:#d62828;color:#fff;text-align:center;font-weight:700}
+.it b{width:24px;height:24px;line-height:24px;font-size:12px}.it small{color:#777;display:block}
+.pin{width:28px;height:28px;line-height:24px;font-size:13px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.go{display:inline-block;margin-top:8px;padding:8px 12px;background:#2a7de1;color:#fff!important;border-radius:8px;text-decoration:none;font-size:14px}
+@media(min-width:800px){#m{right:360px;bottom:0}#p{left:auto;width:360px;height:auto;top:0;border-top:0;border-left:1px solid #ddd}}
+</style></head><body><div id="m"></div><div id="p"><div id="h">Загрузка…</div><div id="l"></div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function openUrl(u){ if (tg && tg.openLink) tg.openLink(u); else window.open(u, '_blank'); }
+var map = L.map('m').setView([7.95, 98.35], 10), layer = L.layerGroup().addTo(map), first = true;
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(map);
+function draw(data){
+  layer.clearLayers(); var list = document.getElementById('l'); list.innerHTML = ''; var b = [];
+  document.getElementById('h').textContent = '🚓 Посты и камеры: ' + data.points.length + ' · обновлено ' + data.updated;
+  data.points.forEach(function(p){
+    var route = 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lon;
+    var mk = L.marker([p.lat, p.lon], {icon: L.divIcon({className:'', html:'<div class="pin">'+p.n+'</div>', iconSize:[28,28], iconAnchor:[14,14]})}).addTo(layer)
+      .bindPopup('<b>' + esc(p.emoji) + ' ' + esc(p.type) + '</b><br>' + esc(p.address) + '<br><small>' + esc(p.conf) + '</small><br><a class="go" href="#" data-u="' + route + '">🧭 Маршрут</a>');
+    mk.on('popupopen', function(e){ var a = e.popup.getElement().querySelector('.go'); if (a) a.onclick = function(ev){ ev.preventDefault(); openUrl(route); }; });
+    b.push([p.lat, p.lon]);
+    var el = document.createElement('div'); el.className = 'it';
+    el.innerHTML = '<b>' + p.n + '</b><div>' + esc(p.emoji) + ' ' + esc(p.type) + '<small>' + esc(p.address) + '</small></div>';
+    el.onclick = function(){ map.setView([p.lat, p.lon], Math.max(map.getZoom(), 16)); mk.openPopup(); };
+    list.appendChild(el);
+  });
+  if (first && b.length) { map.fitBounds(b, {padding: [40, 40], maxZoom: 15}); first = false; }
+}
+function load(){ fetch('points.json?t=' + Date.now()).then(function(r){return r.json();}).then(draw).catch(function(){ document.getElementById('h').textContent = 'Не удалось загрузить точки'; }); }
+load(); setInterval(load, 60000);
+</script></body></html>
